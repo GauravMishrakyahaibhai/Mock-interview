@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tetradic Color Palette Game</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Shrikhand&display=swap" rel="stylesheet">
+
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+
+body{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:2rem;
+  font-family:'Shrikhand',sans-serif;
+  color:white;
+  background:radial-gradient(circle at center,#1b1b26,#12121a);
+}
+
+/* Info */
+.info-container{font-size:1.5rem;text-align:center}
+.high-score{font-size:1rem;opacity:.7}
+
+/* Board */
+.pads-container{
+  --pad-size:32vmin;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:3vmin;
+}
+
+.pad{
+  width:var(--pad-size);
+  height:var(--pad-size);
+  border:none;
+  background:var(--color);
+  border-radius:5vmin;
+  cursor:pointer;
+  transition:all .15s ease;
+  box-shadow:inset rgba(0,0,0,.4) 0 0 4vmin,0 0 15px rgba(0,0,0,.4);
+}
+
+.pad.tap-glow{
+  animation:neonPulse .4s ease;
+}
+
+@keyframes neonPulse{
+  0%{box-shadow:0 0 10px var(--color)}
+  50%{box-shadow:0 0 35px var(--color),0 0 70px var(--color)}
+  100%{box-shadow:0 0 10px var(--color)}
+}
+
+.pad.active{
+  transform:scale(.95);
+  filter:brightness(1.8);
+}
+
+.pad:nth-of-type(1){border-top-left-radius:100%}
+.pad:nth-of-type(2){border-top-right-radius:100%}
+.pad:nth-of-type(3){border-bottom-left-radius:100%}
+.pad:nth-of-type(4){border-bottom-right-radius:100%}
+
+/* Start Button */
+.start-game{
+  padding:.8rem 2.2rem;
+  font-size:1rem;
+  border-radius:50px;
+  border:none;
+  cursor:pointer;
+  font-family:inherit;
+  color:#4b3f72;
+  background:linear-gradient(135deg,#f3f0ff,#e6e0ff);
+  box-shadow:0 0 15px rgba(200,180,255,.6);
+  transition:all .25s ease;
+}
+
+.start-game:hover{
+  transform:translateY(-3px) scale(1.05);
+  box-shadow:0 0 25px rgba(200,180,255,.9);
+}
+
+.start-game:active{transform:scale(.95)}
+
+.sound-control{
+  position:fixed;
+  top:1rem;
+  right:1rem;
+  background:none;
+  border:none;
+  font-size:1.2rem;
+  cursor:pointer;
+  color:white;
+}
+
+/* Footer */
+.footer{
+  position:fixed;
+  bottom:1rem;
+  font-size:.9rem;
+  opacity:.7;
+}
+</style>
+</head>
+
+<body>
+
+<div class="info-container">Press Start</div>
+<div class="high-score"></div>
+
+<div class="pads-container">
+  <button class="pad" data-pad="#1E00FF" data-sound="pad1" style="--color:#1E00FF" disabled></button>
+  <button class="pad" data-pad="#FF0061" data-sound="pad2" style="--color:#FF0061" disabled></button>
+  <button class="pad" data-pad="#E1FF00" data-sound="pad3" style="--color:#E1FF00" disabled></button>
+  <button class="pad" data-pad="#00FF9E" data-sound="pad4" style="--color:#00FF9E" disabled></button>
+</div>
+
+<button class="start-game">Start Game</button>
+<button class="sound-control">🔊</button>
+
+<div class="footer">©️Gaurav Mishra 2026</div>
+
+<script>
+const assetUrl='https://assets.codepen.io/225363/';
+const btnStart=document.querySelector(".start-game");
+const btnSound=document.querySelector(".sound-control");
+const padsContainer=document.querySelector(".pads-container");
+const pads=padsContainer.querySelectorAll(".pad");
+const colors=[...pads].map(p=>p.dataset.pad);
+const infoContainer=document.querySelector(".info-container");
+const highScoreDisplay=document.querySelector(".high-score");
+
+const beep=new Audio("https://assets.mixkit.co/sfx/preview/mixkit-interface-system-beep-2574.mp3");
+
+const sounds={
+ pad1:new Audio(assetUrl+"pad1.mp3"),
+ pad2:new Audio(assetUrl+"pad2.mp3"),
+ pad3:new Audio(assetUrl+"pad3.mp3"),
+ pad4:new Audio(assetUrl+"pad4.mp3")
+};
+
+let sequence=[];
+let step=0;
+let speed=500;
+let muted=false;
+let highScore=localStorage.getItem("HighScore")||0;
+highScoreDisplay.textContent="High Score: "+highScore;
+
+function addStep(){
+ sequence.push(colors[Math.floor(Math.random()*colors.length)]);
+}
+
+function playSound(name){
+ if(muted)return;
+ sounds[name].currentTime=0;
+ sounds[name].play();
+}
+
+function animatePad(color){
+ const pad=document.querySelector(`[data-pad="${color}"]`);
+ pad.classList.add("active","tap-glow");
+ playSound(pad.dataset.sound);
+ setTimeout(()=>pad.classList.remove("active","tap-glow"),speed/2);
+}
+
+function runSequence(){
+ sequence.forEach((color,i)=>{
+  setTimeout(()=>animatePad(color),(i+1)*speed);
+ });
+ setTimeout(()=>enablePads(true),(sequence.length+1)*speed);
+}
+
+function startLevel(){
+ enablePads(false);
+ step=0;
+ addStep();
+ runSequence();
+ infoContainer.textContent="Level "+sequence.length;
+}
+
+function gameOver(){
+ if(!muted){beep.currentTime=0;beep.play();}
+ enablePads(false);
+
+ if(sequence.length>highScore){
+   highScore=sequence.length;
+   localStorage.setItem("HighScore",highScore);
+   highScoreDisplay.textContent="High Score: "+highScore;
+ }
+
+ sequence=[];
+ speed=500;
+ step=0;
+
+ infoContainer.textContent="Game Over - Press Start";
+ btnStart.disabled=false;
+}
+
+function handleClick(e){
+ const pad=e.target;
+ pad.classList.add("tap-glow");
+ setTimeout(()=>pad.classList.remove("tap-glow"),300);
+
+ if(pad.dataset.pad===sequence[step]){
+  playSound(pad.dataset.sound);
+  step++;
+  if(step===sequence.length){
+   speed=Math.max(250,speed-20);
+   setTimeout(startLevel,speed);
+  }
+ }else{
+  gameOver();
+ }
+}
+
+function enablePads(enable){
+ pads.forEach(p=>p.disabled=!enable);
+}
+
+btnStart.onclick=()=>{
+ sequence=[];
+ speed=500;
+ step=0;
+ btnStart.disabled=true;
+ startLevel();
+};
+
+btnSound.onclick=()=>{
+ muted=!muted;
+ btnSound.textContent=muted?"🔇":"🔊";
+};
+
+padsContainer.onclick=(e)=>{
+ if(e.target.classList.contains("pad") && !e.target.disabled){
+  handleClick(e);
+ }
+};
+</script>
+
+</body>
+</html>
